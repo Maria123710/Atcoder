@@ -1,0 +1,107 @@
+import sys
+from collections import deque
+
+def solve():
+    # 1. Read Initial Input
+    input_data = sys.stdin.read().split()
+    if not input_data:
+        return
+    
+    N = int(input_data[0])
+    M = int(input_data[1])
+    C = int(input_data[2])
+    
+    # Preferred color sequence
+    D = [int(x) for x in input_data[3:3+M]]
+    
+    # Food grid: f[r][c] = color (0 if empty)
+    grid = []
+    idx = 3 + M
+    for r in range(N):
+        grid.append([int(x) for x in input_data[idx : idx + N]])
+        idx += N
+
+    # 2. Initial Snake State
+    # (row, col) from head to tail
+    snake = deque([(4, 0), (3, 0), (2, 0), (1, 0), (0, 0)])
+    # Initial colors are all 1 (length 5)
+    current_colors = [1, 1, 1, 1, 1]
+    
+    directions = {'U': (-1, 0), 'D': (1, 0), 'L': (0, -1), 'R': (0, 1)}
+    opp = {'U': 'D', 'D': 'U', 'L': 'R', 'R': 'L'}
+
+    def get_path(start, target_color):
+        """BFS to find the shortest path to a specific food color."""
+        queue = deque([(start, [])])
+        visited = {start}
+        # The body (except tail) acts as an obstacle
+        body_set = set(list(snake)[:-1]) 
+
+        while queue:
+            (r, c), path = queue.popleft()
+            
+            # Check if this cell has the food we want
+            if grid[r][c] == target_color:
+                return path
+
+            for move, (dr, dc) in directions.items():
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < N and 0 <= nc < N and (nr, nc) not in body_set:
+                    if (nr, nc) not in visited:
+                        visited.add((nr, nc))
+                        queue.append(((nr, nc), path + [move]))
+        return None
+
+    # 3. Main Loop
+    moves_made = []
+    
+    while len(moves_made) < 100000:
+        # Determine the next color we want based on our current length
+        # If we are shorter than M, target D[len(snake)]
+        target_idx = len(snake)
+        if target_idx < M:
+            target_color = D[target_idx]
+        else:
+            # If we've satisfied the sequence, just eat whatever is left
+            target_color = -1 # Signifies "any food"
+
+        # Search for path
+        path = get_path(snake[0], target_color)
+        
+        # Fallback: If specific color isn't reachable, find ANY food
+        if path is None and target_color != -1:
+            for c_val in range(1, C + 1):
+                path = get_path(snake[0], c_val)
+                if path: break
+        
+        if not path:
+            break # No more reachable food or trapped
+
+        # Execute the path
+        for move in path:
+            moves_made.append(move)
+            dr, dc = directions[move]
+            head_r, head_c = snake[0]
+            nr, nc = head_r + dr, head_c + dc
+            
+            # 1. Move & Eating Logic
+            new_head = (nr, nc)
+            if grid[nr][nc] > 0:
+                # EATING: Snake grows
+                snake.appendleft(new_head)
+                current_colors.append(grid[nr][nc])
+                grid[nr][nc] = 0 # Food is gone
+            else:
+                # REGULAR MOVE: Slide forward
+                snake.appendleft(new_head)
+                snake.pop()
+
+            if len(moves_made) >= 100000:
+                break
+
+    # 4. Output
+    for m in moves_made:
+        print(m)
+
+if __name__ == "__main__":
+    solve()
